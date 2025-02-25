@@ -65,11 +65,11 @@ if selected_budget:
     # Display charts
     st.subheader("Category Progress")
     progress_chart = create_progress_chart(filtered_df)
-    st.plotly_chart(progress_chart, use_container_width=True)
+    st.plotly_chart(progress_chart, use_container_width=True, key="progress_chart")
     
     st.subheader("Risk Distribution")
     risk_chart = create_risk_distribution(filtered_df)
-    st.plotly_chart(risk_chart, use_container_width=True)
+    st.plotly_chart(risk_chart, use_container_width=True, key="risk_chart")
     
     # Display detailed table
     st.subheader("Category Details")
