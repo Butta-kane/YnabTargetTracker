@@ -1,0 +1,33 @@
+import os
+import requests
+from typing import Dict, List
+
+class YNABClient:
+    def __init__(self):
+        self.api_key = os.getenv("YNAB_API_KEY", "")
+        self.base_url = "https://api.ynab.com/v1"
+        self.headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+
+    def get_budgets(self) -> List[Dict]:
+        """Fetch all budgets from YNAB."""
+        response = requests.get(f"{self.base_url}/budgets", headers=self.headers)
+        return response.json()["data"]["budgets"]
+
+    def get_categories(self, budget_id: str) -> List[Dict]:
+        """Fetch all categories for a specific budget."""
+        response = requests.get(
+            f"{self.base_url}/budgets/{budget_id}/categories",
+            headers=self.headers
+        )
+        return response.json()["data"]["category_groups"]
+
+    def get_category_details(self, budget_id: str, category_id: str) -> Dict:
+        """Fetch details for a specific category."""
+        response = requests.get(
+            f"{self.base_url}/budgets/{budget_id}/categories/{category_id}",
+            headers=self.headers
+        )
+        return response.json()["data"]["category"]
