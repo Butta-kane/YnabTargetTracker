@@ -27,25 +27,32 @@ def create_progress_chart(df: pd.DataFrame) -> go.Figure:
         fig.add_trace(go.Indicator(
             mode="gauge+number",
             value=row['progress'] * 100,
-            title={'text': f"{row['category_name']}<br>",
-                   'font': {'size': 14}},
-            domain={'x': [0.1, 0.9], 'y': [y_position - 0.2, y_position + 0.2]},
+            title={'text': f"{row['category_name']} ({row['current_amount']}/{row['target_amount']})",
+                   'font': {'size': 12}},
+            domain={'x': [0.1, 0.9], 'y': [y_position - 0.1, y_position + 0.1]},
             gauge={
-                'axis': {'range': [0, 100]},
+                'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "darkblue"},
                 'bar': {'color': row['risk_color']},
                 'steps': [
                     {'range': [0, 33], 'color': "lightgray"},
                     {'range': [33, 66], 'color': "gray"},
                     {'range': [66, 100], 'color': "darkgray"}
-                ]
-            }
+                ],
+                'threshold': {
+                    'line': {'color': "red", 'width': 4},
+                    'thickness': 0.75,
+                    'value': 100
+                }
+            },
+            number={'suffix': "%", 'font': {'size': 16}}
         ))
 
-    # Update layout
+    # Update layout with better spacing
+    height_per_category = 100  # Height allocation per category
     fig.update_layout(
-        height=max(200 * len(df), 400),  # Minimum height of 400px
+        height=max(height_per_category * min(len(df), 20), 400),  # Cap at 20 categories, minimum height of 400px
         showlegend=False,
-        margin=dict(l=50, r=50, t=30, b=30)
+        margin=dict(l=50, r=50, t=50, b=50)
     )
 
     return fig

@@ -78,8 +78,14 @@ if selected_budget:
     
     # Display charts
     st.subheader("Category Progress")
-    progress_chart = create_progress_chart(filtered_df)
-    st.plotly_chart(progress_chart, use_container_width=True, key="progress_chart")
+    
+    if filtered_df.empty:
+        st.warning("No categories match the current filters. Try adjusting your filter criteria.")
+    else:
+        # Sort by risk score for better visualization
+        chart_df = filtered_df.sort_values('risk_score', ascending=False)
+        progress_chart = create_progress_chart(chart_df)
+        st.plotly_chart(progress_chart, use_container_width=True, key="progress_chart")
     
     st.subheader("Risk Distribution")
     risk_chart = create_risk_distribution(filtered_df)
