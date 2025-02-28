@@ -25,11 +25,16 @@ st.markdown("""
 
 # Check for API key
 if not st.session_state.client.api_key:
-    st.error("Please set your YNAB API key in the environment variables.")
+    st.error("YNAB API key is missing. Please set your YNAB_API_KEY environment variable.")
+    st.info("You can set secrets in the Replit Secrets tab.")
     st.stop()
 
 # Get budgets
 budgets = st.session_state.client.get_budgets()
+if not budgets:
+    st.error("No budgets found. Check your API key and network connection.")
+    st.stop()
+
 selected_budget = st.selectbox(
     "Select Budget",
     options=[(b['id'], b['name']) for b in budgets],
@@ -39,7 +44,16 @@ selected_budget = st.selectbox(
 if selected_budget:
     # Fetch and process category data
     categories = st.session_state.client.get_categories(selected_budget[0])
+    
+    if not categories:
+        st.error("No categories found for the selected budget. Check your API key and network connection.")
+        st.stop()
+        
     df = DataProcessor.process_categories(categories)
+    
+    if df.empty:
+        st.warning("No categories with goals found in the selected budget.")
+        st.stop()
     
     # Add risk colors
     df['risk_color'] = df['risk_score'].apply(DataProcessor.get_risk_color)

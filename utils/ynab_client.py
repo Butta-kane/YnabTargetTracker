@@ -13,21 +13,36 @@ class YNABClient:
 
     def get_budgets(self) -> List[Dict]:
         """Fetch all budgets from YNAB."""
-        response = requests.get(f"{self.base_url}/budgets", headers=self.headers)
-        return response.json()["data"]["budgets"]
+        try:
+            response = requests.get(f"{self.base_url}/budgets", headers=self.headers)
+            response.raise_for_status()
+            return response.json()["data"]["budgets"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error fetching budgets: {e}")
+            return []
 
     def get_categories(self, budget_id: str) -> List[Dict]:
         """Fetch all categories for a specific budget."""
-        response = requests.get(
-            f"{self.base_url}/budgets/{budget_id}/categories",
-            headers=self.headers
-        )
-        return response.json()["data"]["category_groups"]
+        try:
+            response = requests.get(
+                f"{self.base_url}/budgets/{budget_id}/categories",
+                headers=self.headers
+            )
+            response.raise_for_status()
+            return response.json()["data"]["category_groups"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error fetching categories: {e}")
+            return []
 
     def get_category_details(self, budget_id: str, category_id: str) -> Dict:
         """Fetch details for a specific category."""
-        response = requests.get(
-            f"{self.base_url}/budgets/{budget_id}/categories/{category_id}",
-            headers=self.headers
-        )
-        return response.json()["data"]["category"]
+        try:
+            response = requests.get(
+                f"{self.base_url}/budgets/{budget_id}/categories/{category_id}",
+                headers=self.headers
+            )
+            response.raise_for_status()
+            return response.json()["data"]["category"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error fetching category details: {e}")
+            return {}
