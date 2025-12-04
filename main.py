@@ -1,35 +1,38 @@
 import streamlit as st
 import pandas as pd
+from datetime import datetime, date
+import calendar
 from utils.ynab_client import YNABClient
 from utils.data_processor import DataProcessor
 from components.filters import create_filters
-from components.charts import create_progress_chart, create_risk_distribution
+from components.charts import (
+    create_progress_chart_formatted, 
+    create_risk_distribution,
+    create_spending_gauge,
+    create_pace_indicator,
+    create_top_payees_chart,
+    create_transaction_timeline,
+    create_net_worth_summary,
+    create_budget_trend
+)
 
-# Page configuration
 st.set_page_config(
-    page_title="YNAB Goal Tracker",
+    page_title="YNAB Financial Dashboard",
     page_icon="💰",
     layout="wide"
 )
 
-# Initialize session state
 if 'client' not in st.session_state:
     st.session_state.client = YNABClient()
 
-# Title and description
-st.title("YNAB Goal Tracker")
-st.markdown("""
-    Track your budget categories and their progress towards goals.
-    Visualize risk levels and identify categories that need attention.
-""")
+st.title("YNAB Financial Dashboard")
+st.markdown("Take control of your spending and track your financial progress.")
 
-# Check for API key
 if not st.session_state.client.api_key:
     st.error("YNAB API key is missing. Please set your YNAB_API_KEY environment variable.")
     st.info("You can set secrets in the Replit Secrets tab.")
     st.stop()
 
-# Get budgets
 budgets = st.session_state.client.get_budgets()
 if not budgets:
     st.error("No budgets found. Check your API key and network connection.")
@@ -42,61 +45,233 @@ selected_budget = st.selectbox(
 )
 
 if selected_budget:
-    # Fetch and process category data
-    categories = st.session_state.client.get_categories(selected_budget[0])
+    budget_id = selected_budget[0]
     
-    if not categories:
-        st.error("No categories found for the selected budget. Check your API key and network connection.")
-        st.stop()
+    tab1, tab2, tab3 = st.tabs(["Dining Watch", "Financial Progress", "Goal Tracker"])
+    
+    with tab1:
+        st.header("Dining Out Tracker")
+        st.markdown("Monitor your restaurant and dining spending to stay on budget.")
         
-    df = DataProcessor.process_categories(categories)
+        categories = st.session_state.client.get_categories(budget_id)
+        
+        if not categories:
+            st.error("Could not load categories.")
+        else:
+            dining_cat = DataProcessor.find_dining_category(categories)
+            
+            all_categories = []
+            for group in categories:
+                for cat in group.get('categories', []):
+                    all_categories.append({
+                        'id': cat.get('id'),
+                        'name': f"{group['name']}: {cat['name']}",
+                        'budgeted': cat.get('budgeted', 0) / 1000,
+                        'activity': cat.get('activity', 0) / 1000
+                    })
+            
+            if dining_cat:
+                default_idx = next((i for i, c in enumerate(all_categories) if c['id'] == dining_cat['id']), 0)
+            else:
+                default_idx = 0
+            
+            selected_cat = st.selectbox(
+                "Select Category to Track",
+                options=all_categories,
+                format_func=lambda x: x['name'],
+                index=default_idx,
+                key="dining_category"
+            )
+            
+            if selected_cat:
+                today = date.today()
+                first_of_month = today.replace(day=1)
+                days_in_month = calendar.monthrange(today.year, today.month)[1]
+                
+                budgeted = selected_cat['budgeted']
+                spent = abs(selected_cat['activity'])
+                
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    gauge = create_spending_gauge(spent, budgeted, f"{selected_cat['name'].split(': ')[-1]} Spending")
+                    st.plotly_chart(gauge, use_container_width=True, key="dining_gauge")
+                
+                with col2:
+                    pace_data = DataProcessor.calculate_spending_pace(
+                        spent, budgeted, today.day, days_in_month
+                    )
+                    pace_chart = create_pace_indicator(pace_data)
+                    st.plotly_chart(pace_chart, use_container_width=True, key="pace_chart")
+                
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Budget", f"${budgeted:,.2f}")
+                with col2:
+                    st.metric("Spent", f"${spent:,.2f}")
+                with col3:
+                    remaining = budgeted - spent
+                    st.metric("Remaining", f"${remaining:,.2f}", 
+                             delta=f"{'Over' if remaining < 0 else ''}")
+                with col4:
+                    if pace_data['days_remaining'] > 0 and remaining > 0:
+                        daily_allowance = remaining / pace_data['days_remaining']
+                        st.metric("Daily Allowance", f"${daily_allowance:,.2f}")
+                    else:
+                        st.metric("Daily Allowance", "$0.00")
+                
+                if pace_data['projected_overspend'] > 0:
+                    st.warning(f"At your current pace, you're projected to overspend by ${pace_data['projected_overspend']:,.2f} this month!")
+                elif pace_data['pace_status'] == 'under_pace':
+                    st.success("You're spending less than your daily target. Keep it up!")
+                
+                st.subheader("Recent Transactions")
+                
+                transactions = st.session_state.client.get_transactions(
+                    budget_id, 
+                    since_date=first_of_month.isoformat(),
+                    category_id=selected_cat['id']
+                )
+                
+                if transactions:
+                    tx_df = DataProcessor.process_transactions(transactions)
+                    
+                    if not tx_df.empty:
+                        timeline = create_transaction_timeline(tx_df)
+                        st.plotly_chart(timeline, use_container_width=True, key="tx_timeline")
+                        
+                        st.subheader("Where You're Spending")
+                        top_payees = DataProcessor.get_top_payees(tx_df, limit=10)
+                        payees_chart = create_top_payees_chart(top_payees)
+                        st.plotly_chart(payees_chart, use_container_width=True, key="payees_chart")
+                        
+                        st.subheader("Transaction Details")
+                        display_df = tx_df[['date', 'payee_name', 'amount', 'memo']].copy()
+                        display_df['amount'] = display_df['amount'].apply(lambda x: f"${abs(x):,.2f}")
+                        display_df['date'] = display_df['date'].dt.strftime('%Y-%m-%d')
+                        display_df.columns = ['Date', 'Payee', 'Amount', 'Memo']
+                        st.dataframe(display_df.sort_values('Date', ascending=False), hide_index=True)
+                    else:
+                        st.info("No transactions found for this category this month.")
+                else:
+                    st.info("No transactions found for this category this month.")
     
-    if df.empty:
-        st.warning("No categories with goals found in the selected budget.")
-        st.stop()
+    with tab2:
+        st.header("Financial Progress")
+        st.markdown("See if you're actually getting ahead financially.")
+        
+        accounts = st.session_state.client.get_accounts(budget_id)
+        
+        if accounts:
+            net_worth_data = DataProcessor.calculate_net_worth(accounts)
+            
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric("Total Assets", f"${net_worth_data['assets']:,.2f}")
+            with col2:
+                st.metric("Total Liabilities", f"${net_worth_data['liabilities']:,.2f}")
+            with col3:
+                st.metric("Net Worth", f"${net_worth_data['net_worth']:,.2f}")
+            
+            nw_chart = create_net_worth_summary(net_worth_data)
+            st.plotly_chart(nw_chart, use_container_width=True, key="nw_chart")
+            
+            months = st.session_state.client.get_months(budget_id)
+            if months:
+                st.subheader("Income vs Spending Trend")
+                trend_chart = create_budget_trend(months[:12])
+                st.plotly_chart(trend_chart, use_container_width=True, key="trend_chart")
+                
+                st.info("If your income bars are consistently taller than spending bars, you're making progress! The blue line shows how much money is available to budget.")
+            
+            st.subheader("Account Breakdown")
+            
+            account_data = []
+            for acc in accounts:
+                if not acc.get('closed'):
+                    account_data.append({
+                        'Account': acc.get('name'),
+                        'Type': acc.get('type', '').replace('_', ' ').title(),
+                        'Balance': acc.get('balance', 0) / 1000,
+                        'Cleared': acc.get('cleared_balance', 0) / 1000
+                    })
+            
+            if account_data:
+                acc_df = pd.DataFrame(account_data)
+                acc_df['Balance'] = acc_df['Balance'].apply(lambda x: f"${x:,.2f}")
+                acc_df['Cleared'] = acc_df['Cleared'].apply(lambda x: f"${x:,.2f}")
+                st.dataframe(acc_df, hide_index=True)
+            
+            savings_rate_info = st.expander("Understanding Your Progress")
+            with savings_rate_info:
+                st.markdown("""
+                **Net Worth** is your total assets minus your liabilities. 
+                
+                To make real financial progress:
+                - Increase assets (savings, investments)
+                - Decrease liabilities (pay down debt)
+                - Track this over time to see if you're moving in the right direction
+                
+                **Tip:** Check this view monthly to see if your net worth is growing!
+                """)
+        else:
+            st.warning("Could not load account information.")
     
-    # Add risk colors
-    df['risk_color'] = df['risk_score'].apply(DataProcessor.get_risk_color)
-    
-    # Create filters
-    selected_group, risk_threshold = create_filters(df)
-    
-    # Filter data
-    filtered_df = df
-    if selected_group != "All":
-        filtered_df = filtered_df[filtered_df['group_name'] == selected_group]
-    filtered_df = filtered_df[filtered_df['risk_score'] >= risk_threshold]
-    
-    # Display metrics
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        st.metric("Total Categories", len(filtered_df))
-    with col2:
-        st.metric("High Risk Categories", len(filtered_df[filtered_df['risk_score'] >= 0.7]))
-    with col3:
-        st.metric("Average Risk Score", f"{filtered_df['risk_score'].mean():.2f}")
-    
-    # Display charts
-    st.subheader("Category Progress")
-    
-    if filtered_df.empty:
-        st.warning("No categories match the current filters. Try adjusting your filter criteria.")
-    else:
-        # Sort by risk score for better visualization
-        chart_df = filtered_df.sort_values('risk_score', ascending=False)
-        progress_chart = create_progress_chart(chart_df)
-        st.plotly_chart(progress_chart, use_container_width=True, key="progress_chart")
-    
-    st.subheader("Risk Distribution")
-    risk_chart = create_risk_distribution(filtered_df)
-    st.plotly_chart(risk_chart, use_container_width=True, key="risk_chart")
-    
-    # Display detailed table
-    st.subheader("Category Details")
-    st.dataframe(
-        filtered_df[[
-            'category_name', 'group_name', 'current_amount',
-            'target_amount', 'days_remaining', 'risk_score'
-        ]].sort_values('risk_score', ascending=False),
-        hide_index=True
-    )
+    with tab3:
+        st.header("Goal Tracker")
+        st.markdown("Track your budget categories and their progress towards goals.")
+        
+        categories = st.session_state.client.get_categories(budget_id)
+        
+        if not categories:
+            st.error("No categories found.")
+        else:
+            df = DataProcessor.process_categories(categories)
+            
+            if df.empty:
+                st.warning("No categories with goals found in the selected budget.")
+            else:
+                df['risk_color'] = df['risk_score'].apply(DataProcessor.get_risk_color)
+                
+                selected_group, risk_threshold = create_filters(df)
+                
+                filtered_df = df
+                if selected_group != "All":
+                    filtered_df = filtered_df[filtered_df['group_name'] == selected_group]
+                filtered_df = filtered_df[filtered_df['risk_score'] >= risk_threshold]
+                
+                col1, col2, col3 = st.columns(3)
+                with col1:
+                    st.metric("Total Categories", len(filtered_df))
+                with col2:
+                    st.metric("High Risk Categories", len(filtered_df[filtered_df['risk_score'] >= 0.7]))
+                with col3:
+                    avg_risk = filtered_df['risk_score'].mean() if not filtered_df.empty else 0
+                    st.metric("Average Risk Score", f"{avg_risk:.2f}")
+                
+                st.subheader("Category Progress")
+                
+                if filtered_df.empty:
+                    st.warning("No categories match the current filters.")
+                else:
+                    chart_df = filtered_df.sort_values('risk_score', ascending=False)
+                    progress_chart = create_progress_chart_formatted(chart_df)
+                    st.plotly_chart(progress_chart, use_container_width=True, key="progress_chart")
+                
+                st.subheader("Risk Distribution")
+                risk_chart = create_risk_distribution(filtered_df)
+                st.plotly_chart(risk_chart, use_container_width=True, key="risk_chart")
+                
+                st.subheader("Category Details")
+                if not filtered_df.empty:
+                    display_df = filtered_df[[
+                        'category_name', 'group_name', 'current_amount',
+                        'target_amount', 'days_remaining', 'risk_score'
+                    ]].copy()
+                    display_df['current_amount'] = display_df['current_amount'].apply(lambda x: f"${x/1000:,.2f}")
+                    display_df['target_amount'] = display_df['target_amount'].apply(lambda x: f"${x/1000:,.2f}")
+                    display_df.columns = ['Category', 'Group', 'Current', 'Target', 'Days Left', 'Risk Score']
+                    st.dataframe(
+                        display_df.sort_values('Risk Score', ascending=False),
+                        hide_index=True
+                    )
