@@ -82,13 +82,17 @@ class DataProcessor:
     @staticmethod
     def calculate_spending_pace(spent: float, budgeted: float, day_of_month: int, days_in_month: int) -> Dict:
         """Calculate if spending is on pace for the month."""
+        days_remaining = days_in_month - day_of_month
+        
         if budgeted <= 0:
             return {
                 'pace_status': 'no_budget',
                 'daily_target': 0,
                 'daily_actual': 0,
                 'projected_spending': 0,
-                'projected_overspend': 0
+                'projected_overspend': 0,
+                'days_remaining': days_remaining,
+                'budget_remaining': 0
             }
         
         days_elapsed = max(day_of_month, 1)
