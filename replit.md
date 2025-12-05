@@ -2,13 +2,14 @@
 
 ## Overview
 A comprehensive financial tracking dashboard built with Streamlit that connects to your YNAB (You Need A Budget) account. The app helps you:
-- Monitor specific category spending (like dining out) with pace tracking
+- Monitor any category's spending with pace tracking and daily allowance
 - View your overall financial progress and net worth
 - Track budget goal progress with risk scoring
 
 ## Recent Changes (December 2024)
-- Added three-tab interface: Dining Watch, Financial Progress, Goal Tracker
-- Implemented dining/category spending tracker with daily pace calculation
+- Renamed "Dining Watch" to "Spending Watch" - now works for any category
+- Added three-tab interface: Spending Watch, Financial Progress, Goal Tracker
+- Implemented category spending tracker with daily pace calculation
 - Added net worth calculation and visualization
 - Added budget progress trend chart over time
 - Fixed currency formatting in goal tracker charts

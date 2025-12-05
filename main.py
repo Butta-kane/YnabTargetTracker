@@ -47,11 +47,11 @@ selected_budget = st.selectbox(
 if selected_budget:
     budget_id = selected_budget[0]
     
-    tab1, tab2, tab3 = st.tabs(["Dining Watch", "Financial Progress", "Goal Tracker"])
+    tab1, tab2, tab3 = st.tabs(["Spending Watch", "Financial Progress", "Goal Tracker"])
     
     with tab1:
-        st.header("Dining Out Tracker")
-        st.markdown("Monitor your restaurant and dining spending to stay on budget.")
+        st.header("Category Spending Tracker")
+        st.markdown("Monitor any category's spending to stay on budget.")
         
         categories = st.session_state.client.get_categories(budget_id)
         
@@ -80,7 +80,7 @@ if selected_budget:
                 options=all_categories,
                 format_func=lambda x: x['name'],
                 index=default_idx,
-                key="dining_category"
+                key="spending_category"
             )
             
             if selected_cat:
