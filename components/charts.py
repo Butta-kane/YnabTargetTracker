@@ -348,7 +348,7 @@ def create_budget_trend(months_data: list) -> go.Figure:
 
 
 def create_progress_chart_formatted(df) -> go.Figure:
-    """Create a progress chart with properly formatted currency values."""
+    """Create a horizontal bar chart showing category progress with amounts."""
     if len(df) == 0:
         fig = go.Figure()
         fig.add_annotation(
@@ -361,46 +361,92 @@ def create_progress_chart_formatted(df) -> go.Figure:
         )
         return fig
 
-    fig = go.Figure()
+    sorted_df = df.sort_values('progress', ascending=True)
     
-    n_categories = len(df)
-    slot_height = 1.0 / max(n_categories, 1)
-    
-    for i, (idx, row) in enumerate(df.iterrows()):
-        y_start = max(0, 1 - (i + 1) * slot_height)
-        y_end = min(1, 1 - i * slot_height)
-        
+    categories = []
+    for _, row in sorted_df.iterrows():
         current_dollars = row['current_amount'] / 1000
         target_dollars = row['target_amount'] / 1000
-
-        fig.add_trace(go.Indicator(
-            mode="gauge+number",
-            value=row['progress'] * 100,
-            title={'text': f"{row['category_name']} (${current_dollars:,.0f}/${target_dollars:,.0f})",
-                   'font': {'size': 12}},
-            domain={'x': [0.1, 0.9], 'y': [y_start, y_end]},
-            gauge={
-                'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "darkblue"},
-                'bar': {'color': row['risk_color']},
-                'steps': [
-                    {'range': [0, 33], 'color': "lightgray"},
-                    {'range': [33, 66], 'color': "gray"},
-                    {'range': [66, 100], 'color': "darkgray"}
-                ],
-                'threshold': {
-                    'line': {'color': "red", 'width': 4},
-                    'thickness': 0.75,
-                    'value': 100
-                }
-            },
-            number={'suffix': "%", 'font': {'size': 16}}
-        ))
-
-    height_per_category = 100
+        categories.append(f"{row['category_name']}<br><sub>${current_dollars:,.0f} / ${target_dollars:,.0f}</sub>")
+    
+    raw_progress = (sorted_df['progress'] * 100).tolist()
+    bar_values = [min(v, 100) for v in raw_progress]
+    colors = sorted_df['risk_color'].tolist()
+    
+    bar_labels = []
+    for v in raw_progress:
+        if v > 100:
+            bar_labels.append(f"{v:.0f}%")
+        else:
+            bar_labels.append(f"{v:.0f}%")
+    
+    hover_texts = []
+    for _, row in sorted_df.iterrows():
+        current_dollars = row['current_amount'] / 1000
+        target_dollars = row['target_amount'] / 1000
+        progress_pct = row['progress'] * 100
+        status = " (Over Target)" if progress_pct > 100 else ""
+        hover_texts.append(
+            f"<b>{row['category_name']}</b>{status}<br>"
+            f"Progress: {progress_pct:.1f}%<br>"
+            f"Current: ${current_dollars:,.2f}<br>"
+            f"Target: ${target_dollars:,.2f}<br>"
+            f"Days Left: {row['days_remaining']}<br>"
+            f"Risk Score: {row['risk_score']:.2f}"
+        )
+    
+    fig = go.Figure()
+    
+    fig.add_trace(go.Bar(
+        y=categories,
+        x=[100] * len(categories),
+        orientation='h',
+        marker=dict(color='#e8e8e8'),
+        hoverinfo='skip',
+        showlegend=False
+    ))
+    
+    fig.add_trace(go.Bar(
+        y=categories,
+        x=bar_values,
+        orientation='h',
+        marker=dict(color=colors),
+        text=bar_labels,
+        textposition='inside',
+        textfont=dict(color='white', size=12),
+        hovertemplate='%{customdata}<extra></extra>',
+        customdata=hover_texts,
+        showlegend=False
+    ))
+    
+    n_categories = len(df)
+    height_per_bar = 50
+    min_height = 300
+    max_height = 800
+    chart_height = max(min_height, min(max_height, n_categories * height_per_bar))
+    
     fig.update_layout(
-        height=max(height_per_category * min(n_categories, 20), 400),
-        showlegend=False,
-        margin=dict(l=50, r=50, t=50, b=50)
+        barmode='overlay',
+        height=chart_height,
+        xaxis=dict(
+            title='Progress (%)',
+            range=[0, 105],
+            ticksuffix='%',
+            showgrid=True,
+            gridcolor='#f0f0f0'
+        ),
+        yaxis=dict(
+            title='',
+            tickfont=dict(size=11),
+            automargin=True
+        ),
+        margin=dict(l=10, r=30, t=20, b=40),
+        plot_bgcolor='white',
+        hoverlabel=dict(
+            bgcolor='white',
+            font_size=12,
+            font_family='Arial'
+        )
     )
 
     return fig
