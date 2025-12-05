@@ -362,9 +362,14 @@ def create_progress_chart_formatted(df) -> go.Figure:
         return fig
 
     fig = go.Figure()
-
-    for idx, row in df.iterrows():
-        y_position = 1 - (idx / len(df))
+    
+    n_categories = len(df)
+    slot_height = 1.0 / max(n_categories, 1)
+    
+    for i, (idx, row) in enumerate(df.iterrows()):
+        y_start = max(0, 1 - (i + 1) * slot_height)
+        y_end = min(1, 1 - i * slot_height)
+        
         current_dollars = row['current_amount'] / 1000
         target_dollars = row['target_amount'] / 1000
 
@@ -373,7 +378,7 @@ def create_progress_chart_formatted(df) -> go.Figure:
             value=row['progress'] * 100,
             title={'text': f"{row['category_name']} (${current_dollars:,.0f}/${target_dollars:,.0f})",
                    'font': {'size': 12}},
-            domain={'x': [0.1, 0.9], 'y': [y_position - 0.1, y_position + 0.1]},
+            domain={'x': [0.1, 0.9], 'y': [y_start, y_end]},
             gauge={
                 'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "darkblue"},
                 'bar': {'color': row['risk_color']},
@@ -393,7 +398,7 @@ def create_progress_chart_formatted(df) -> go.Figure:
 
     height_per_category = 100
     fig.update_layout(
-        height=max(height_per_category * min(len(df), 20), 400),
+        height=max(height_per_category * min(n_categories, 20), 400),
         showlegend=False,
         margin=dict(l=50, r=50, t=50, b=50)
     )
