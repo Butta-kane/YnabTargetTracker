@@ -55,16 +55,28 @@ class DataProcessor:
     def process_categories(categories: List[Dict]) -> pd.DataFrame:
         """Process category data into a DataFrame with risk scores."""
         processed_data = []
+        today = date.today()
+        current_day = today.day
         
         for group in categories:
             for category in group['categories']:
                 if category.get('goal_type'):
                     current = category.get('balance', 0)
                     target = category.get('goal_target', 0)
-                    days_remaining = category.get('goal_days_remaining', 30)
+                    
+                    goal_day = category.get('goal_day')
+                    if goal_day:
+                        if current_day <= goal_day:
+                            days_remaining = goal_day - current_day
+                        else:
+                            days_remaining = 0
+                        goal_duration = goal_day
+                    else:
+                        days_remaining = 30 - current_day
+                        goal_duration = 30
                     
                     risk_score = DataProcessor.calculate_risk_score(
-                        current, target, days_remaining
+                        current, target, days_remaining, goal_duration
                     )
                     
                     processed_data.append({
