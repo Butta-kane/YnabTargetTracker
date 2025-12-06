@@ -269,12 +269,12 @@ if selected_budget:
                 st.subheader("Category Details")
                 if not filtered_df.empty:
                     display_df = filtered_df[[
-                        'category_name', 'group_name', 'current_amount',
+                        'category_name', 'group_name', 'goal_percentage',
                         'target_amount', 'days_remaining', 'risk_score', 'risk_level'
                     ]].copy()
-                    display_df['current_amount'] = display_df['current_amount'].apply(lambda x: f"${x/1000:,.2f}")
+                    display_df['goal_percentage'] = display_df['goal_percentage'].apply(lambda x: f"{x}%")
                     display_df['target_amount'] = display_df['target_amount'].apply(lambda x: f"${x/1000:,.2f}")
-                    display_df.columns = ['Category', 'Group', 'Current', 'Target', 'Days Left', 'Risk Score', 'Risk Level']
+                    display_df.columns = ['Category', 'Group', 'Progress', 'Target', 'Days Left', 'Risk Score', 'Risk Level']
                     st.dataframe(
                         display_df.sort_values('Risk Score', ascending=False),
                         hide_index=True

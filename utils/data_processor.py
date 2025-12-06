@@ -61,7 +61,7 @@ class DataProcessor:
         for group in categories:
             for category in group['categories']:
                 if category.get('goal_type'):
-                    current = category.get('balance', 0)
+                    goal_percentage = category.get('goal_percentage_complete', 0) or 0
                     target = category.get('goal_target', 0)
                     
                     goal_day = category.get('goal_day')
@@ -75,19 +75,21 @@ class DataProcessor:
                         days_remaining = 30 - current_day
                         goal_duration = 30
                     
+                    progress = goal_percentage / 100.0 if goal_percentage else 0
+                    
                     risk_score = DataProcessor.calculate_risk_score(
-                        current, target, days_remaining, goal_duration
+                        progress * target, target, days_remaining, goal_duration
                     )
                     
                     processed_data.append({
                         'category_name': category['name'],
                         'group_name': group['name'],
-                        'current_amount': current,
+                        'goal_percentage': goal_percentage,
                         'target_amount': target,
                         'days_remaining': days_remaining,
                         'risk_score': risk_score,
                         'risk_level': DataProcessor.get_risk_level(risk_score),
-                        'progress': (current / target) if target > 0 else 1
+                        'progress': progress
                     })
         
         return pd.DataFrame(processed_data)

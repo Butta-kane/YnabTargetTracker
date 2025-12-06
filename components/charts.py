@@ -361,35 +361,30 @@ def create_progress_chart_formatted(df) -> go.Figure:
         )
         return fig
 
-    sorted_df = df.sort_values('progress', ascending=True)
+    sorted_df = df.sort_values('goal_percentage', ascending=True)
     
     categories = []
     for _, row in sorted_df.iterrows():
-        current_dollars = row['current_amount'] / 1000
+        goal_pct = row['goal_percentage']
         target_dollars = row['target_amount'] / 1000
-        categories.append(f"{row['category_name']}<br><sub>${current_dollars:,.0f} / ${target_dollars:,.0f}</sub>")
+        categories.append(f"{row['category_name']}<br><sub>{goal_pct}% of ${target_dollars:,.0f}</sub>")
     
-    raw_progress = (sorted_df['progress'] * 100).tolist()
-    bar_values = [min(v, 100) for v in raw_progress]
+    goal_percentages = sorted_df['goal_percentage'].tolist()
+    bar_values = [min(v, 100) for v in goal_percentages]
     colors = sorted_df['risk_color'].tolist()
     
     bar_labels = []
-    for v in raw_progress:
-        if v > 100:
-            bar_labels.append(f"{v:.0f}%")
-        else:
-            bar_labels.append(f"{v:.0f}%")
+    for v in goal_percentages:
+        bar_labels.append(f"{int(v)}%")
     
     hover_texts = []
     for _, row in sorted_df.iterrows():
-        current_dollars = row['current_amount'] / 1000
+        goal_pct = row['goal_percentage']
         target_dollars = row['target_amount'] / 1000
-        progress_pct = row['progress'] * 100
-        status = " (Over Target)" if progress_pct > 100 else ""
+        status = " (Complete)" if goal_pct >= 100 else ""
         hover_texts.append(
             f"<b>{row['category_name']}</b>{status}<br>"
-            f"Progress: {progress_pct:.1f}%<br>"
-            f"Current: ${current_dollars:,.2f}<br>"
+            f"Progress: {goal_pct}%<br>"
             f"Target: ${target_dollars:,.2f}<br>"
             f"Days Left: {row['days_remaining']}<br>"
             f"Risk Score: {row['risk_score']:.2f}"
