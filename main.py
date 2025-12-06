@@ -4,6 +4,7 @@ from datetime import datetime, date
 import calendar
 from utils.ynab_client import YNABClient
 from utils.data_processor import DataProcessor
+from utils.ai_agent import BudgetAIAgent
 from components.filters import create_filters
 from components.charts import (
     create_progress_chart_formatted, 
@@ -47,7 +48,7 @@ selected_budget = st.selectbox(
 if selected_budget:
     budget_id = selected_budget[0]
     
-    tab1, tab2, tab3 = st.tabs(["Spending Watch", "Financial Progress", "Goal Tracker"])
+    tab1, tab2, tab3, tab4 = st.tabs(["Spending Watch", "Financial Progress", "Goal Tracker", "AI Assistant"])
     
     with tab1:
         st.header("Category Spending Tracker")
@@ -279,3 +280,54 @@ if selected_budget:
                         display_df.sort_values('Risk Score', ascending=False),
                         hide_index=True
                     )
+    
+    with tab4:
+        st.header("AI Budget Assistant")
+        st.markdown("Chat with your budget! Ask questions, add transactions, or move money between categories.")
+        
+        if 'ai_agent' not in st.session_state or st.session_state.get('ai_agent_budget_id') != budget_id:
+            st.session_state.ai_agent = BudgetAIAgent(st.session_state.client, budget_id)
+            st.session_state.ai_agent_budget_id = budget_id
+        
+        if 'chat_messages' not in st.session_state:
+            st.session_state.chat_messages = []
+        
+        st.markdown("**Try asking:**")
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("""
+            - "How much have I spent on groceries this month?"
+            - "Add a $15.50 transaction at Starbucks to Dining Out"
+            - "What's my budget overview?"
+            """)
+        with col2:
+            st.markdown("""
+            - "Move $50 from Dining Out to Groceries"
+            - "How should I allocate a $2000 paycheck?"
+            - "Check for any spending alerts"
+            """)
+        
+        st.divider()
+        
+        for message in st.session_state.chat_messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+        
+        if prompt := st.chat_input("Ask about your budget..."):
+            st.session_state.chat_messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+            
+            with st.chat_message("assistant"):
+                with st.spinner("Thinking..."):
+                    response = st.session_state.ai_agent.chat(prompt)
+                st.markdown(response)
+            
+            st.session_state.chat_messages.append({"role": "assistant", "content": response})
+        
+        col1, col2 = st.columns([1, 5])
+        with col1:
+            if st.button("Clear Chat", key="clear_chat"):
+                st.session_state.chat_messages = []
+                st.session_state.ai_agent.clear_history()
+                st.rerun()

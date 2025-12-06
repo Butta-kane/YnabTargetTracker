@@ -102,3 +102,112 @@ class YNABClient:
         except requests.exceptions.RequestException as e:
             print(f"Error fetching month detail: {e}")
             return {}
+
+    def get_payees(self, budget_id: str) -> List[Dict]:
+        """Fetch all payees for a budget."""
+        try:
+            response = requests.get(
+                f"{self.base_url}/budgets/{budget_id}/payees",
+                headers=self.headers
+            )
+            response.raise_for_status()
+            return response.json()["data"]["payees"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error fetching payees: {e}")
+            return []
+
+    def create_transaction(
+        self, 
+        budget_id: str, 
+        account_id: str, 
+        date: str, 
+        amount: int, 
+        payee_name: str, 
+        category_id: str = None, 
+        memo: str = None
+    ) -> Dict:
+        """
+        Create a new transaction in YNAB.
+        
+        Args:
+            budget_id: The budget ID
+            account_id: The account ID to add the transaction to
+            date: Transaction date in ISO format (YYYY-MM-DD)
+            amount: Amount in milliunits (multiply dollars by 1000, negative for outflow)
+            payee_name: Name of the payee
+            category_id: Optional category ID
+            memo: Optional memo/note
+            
+        Returns:
+            The created transaction data or empty dict on error
+        """
+        try:
+            transaction_data = {
+                "transaction": {
+                    "account_id": account_id,
+                    "date": date,
+                    "amount": amount,
+                    "payee_name": payee_name,
+                    "cleared": "cleared"
+                }
+            }
+            
+            if category_id:
+                transaction_data["transaction"]["category_id"] = category_id
+            if memo:
+                transaction_data["transaction"]["memo"] = memo
+            
+            response = requests.post(
+                f"{self.base_url}/budgets/{budget_id}/transactions",
+                headers=self.headers,
+                json=transaction_data
+            )
+            response.raise_for_status()
+            return response.json()["data"]["transaction"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error creating transaction: {e}")
+            return {}
+
+    def update_category_budget(
+        self, 
+        budget_id: str, 
+        month: str, 
+        category_id: str, 
+        budgeted: int
+    ) -> Dict:
+        """
+        Update the budgeted amount for a category in a specific month.
+        
+        Args:
+            budget_id: The budget ID
+            month: The month in format YYYY-MM-DD (first day of month)
+            category_id: The category ID to update
+            budgeted: New budgeted amount in milliunits
+            
+        Returns:
+            The updated category data or empty dict on error
+        """
+        try:
+            response = requests.patch(
+                f"{self.base_url}/budgets/{budget_id}/months/{month}/categories/{category_id}",
+                headers=self.headers,
+                json={"category": {"budgeted": budgeted}}
+            )
+            response.raise_for_status()
+            return response.json()["data"]["category"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error updating category budget: {e}")
+            return {}
+
+    def get_category_by_month(self, budget_id: str, month: str, category_id: str) -> Dict:
+        """Fetch category details for a specific month."""
+        try:
+            response = requests.get(
+                f"{self.base_url}/budgets/{budget_id}/months/{month}/categories/{category_id}",
+                headers=self.headers
+            )
+            response.raise_for_status()
+            return response.json()["data"]["category"]
+        except requests.exceptions.RequestException as e:
+            print(f"Error fetching category by month: {e}")
+            return {}
