@@ -5,16 +5,51 @@ from datetime import datetime, date
 
 class DataProcessor:
     @staticmethod
-    def calculate_risk_score(current: float, target: float, days_remaining: int) -> float:
-        """Calculate risk score based on progress and time remaining."""
+    def calculate_risk_score(current: float, target: float, days_remaining: int, goal_duration: int = 30) -> float:
+        """
+        Calculate risk score based on progress vs expected progress and time urgency.
+        
+        The improved formula considers:
+        1. Progress gap: How far behind expected progress are we?
+        2. Time urgency: Exponential increase in risk as deadline approaches
+        3. Critical threshold: Extra weight for imminent deadlines (< 7 days)
+        
+        Returns a score from 0 to 1, where:
+        - 0.0 - 0.3: Low risk (on track)
+        - 0.3 - 0.6: Medium risk (slightly behind)
+        - 0.6 - 0.8: High risk (significantly behind)
+        - 0.8 - 1.0: Critical risk (severely behind with imminent deadline)
+        """
         if target == 0:
             return 0
         
-        progress = current / target
-        time_factor = max(0, min(1, days_remaining / 30))  # Normalize to monthly goals
+        progress = min(1.0, current / target)
         
-        risk_score = (1 - progress) * (1 - time_factor)
-        return risk_score
+        if progress >= 1.0:
+            return 0
+        
+        time_elapsed_ratio = max(0, 1 - (days_remaining / goal_duration))
+        expected_progress = time_elapsed_ratio
+        
+        progress_gap = max(0, expected_progress - progress)
+        
+        if days_remaining <= 0:
+            urgency_multiplier = 2.0
+        elif days_remaining <= 3:
+            urgency_multiplier = 1.8
+        elif days_remaining <= 7:
+            urgency_multiplier = 1.5
+        elif days_remaining <= 14:
+            urgency_multiplier = 1.2
+        else:
+            urgency_multiplier = 1.0
+        
+        base_risk = (1 - progress) * 0.4
+        gap_risk = progress_gap * 0.6
+        
+        risk_score = (base_risk + gap_risk) * urgency_multiplier
+        
+        return min(1.0, max(0, risk_score))
 
     @staticmethod
     def process_categories(categories: List[Dict]) -> pd.DataFrame:
@@ -39,6 +74,7 @@ class DataProcessor:
                         'target_amount': target,
                         'days_remaining': days_remaining,
                         'risk_score': risk_score,
+                        'risk_level': DataProcessor.get_risk_level(risk_score),
                         'progress': (current / target) if target > 0 else 1
                     })
         
@@ -48,11 +84,25 @@ class DataProcessor:
     def get_risk_color(risk_score: float) -> str:
         """Convert risk score to color code."""
         if risk_score < 0.3:
-            return '#2ecc71'  # Green
-        elif risk_score < 0.7:
-            return '#f1c40f'  # Yellow
+            return '#2ecc71'  # Green - Low risk
+        elif risk_score < 0.6:
+            return '#f1c40f'  # Yellow - Medium risk
+        elif risk_score < 0.8:
+            return '#e74c3c'  # Red - High risk
         else:
-            return '#e74c3c'  # Red
+            return '#8b0000'  # Dark Red - Critical risk
+    
+    @staticmethod
+    def get_risk_level(risk_score: float) -> str:
+        """Get risk level label from score."""
+        if risk_score < 0.3:
+            return 'Low'
+        elif risk_score < 0.6:
+            return 'Medium'
+        elif risk_score < 0.8:
+            return 'High'
+        else:
+            return 'Critical'
 
     @staticmethod
     def process_transactions(transactions: List[Dict]) -> pd.DataFrame:

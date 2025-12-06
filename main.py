@@ -240,14 +240,18 @@ if selected_budget:
                     filtered_df = filtered_df[filtered_df['group_name'] == selected_group]
                 filtered_df = filtered_df[filtered_df['risk_score'] >= risk_threshold]
                 
-                col1, col2, col3 = st.columns(3)
+                col1, col2, col3, col4 = st.columns(4)
                 with col1:
                     st.metric("Total Categories", len(filtered_df))
                 with col2:
-                    st.metric("High Risk Categories", len(filtered_df[filtered_df['risk_score'] >= 0.7]))
+                    critical_count = len(filtered_df[filtered_df['risk_score'] >= 0.8])
+                    st.metric("Critical", critical_count, help="Severely behind with imminent deadline")
                 with col3:
+                    high_count = len(filtered_df[(filtered_df['risk_score'] >= 0.6) & (filtered_df['risk_score'] < 0.8)])
+                    st.metric("High Risk", high_count)
+                with col4:
                     avg_risk = filtered_df['risk_score'].mean() if not filtered_df.empty else 0
-                    st.metric("Average Risk Score", f"{avg_risk:.2f}")
+                    st.metric("Average Risk", f"{avg_risk:.2f}")
                 
                 st.subheader("Category Progress")
                 
@@ -266,11 +270,11 @@ if selected_budget:
                 if not filtered_df.empty:
                     display_df = filtered_df[[
                         'category_name', 'group_name', 'current_amount',
-                        'target_amount', 'days_remaining', 'risk_score'
+                        'target_amount', 'days_remaining', 'risk_score', 'risk_level'
                     ]].copy()
                     display_df['current_amount'] = display_df['current_amount'].apply(lambda x: f"${x/1000:,.2f}")
                     display_df['target_amount'] = display_df['target_amount'].apply(lambda x: f"${x/1000:,.2f}")
-                    display_df.columns = ['Category', 'Group', 'Current', 'Target', 'Days Left', 'Risk Score']
+                    display_df.columns = ['Category', 'Group', 'Current', 'Target', 'Days Left', 'Risk Score', 'Risk Level']
                     st.dataframe(
                         display_df.sort_values('Risk Score', ascending=False),
                         hide_index=True
