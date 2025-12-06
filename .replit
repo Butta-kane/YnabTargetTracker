@@ -2,6 +2,7 @@ modules = ["python-3.11"]
 
 [nix]
 channel = "stable-24_05"
+packages = ["glibcLocales"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -39,3 +40,6 @@ externalPort = 5000
 [[ports]]
 localPort = 8501
 externalPort = 80
+
+[agent]
+integrations = ["python_openai_ai_integrations:1.0.0"]
